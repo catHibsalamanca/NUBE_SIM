@@ -129,6 +129,15 @@ input[type="text"], input[type="number"], select, textarea {
 .dashboard-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 20px 0; }
 .dash-card { border: 1px solid #D5DBDB; border-radius: 6px; padding: 20px; background: white; }
 .dash-card h3 { margin-top: 0; }
+.footer-note { 
+  font-size: 11px; 
+  color: #687078; 
+  margin-top: 30px; 
+  padding-top: 16px;
+  border-top: 1px solid #EAEDED;
+  text-align: center; 
+  line-height: 1.5;
+}
 .os-preview {
   border: 1px solid #D5DBDB;
   border-radius: 8px;
@@ -288,19 +297,19 @@ input[type="text"], input[type="number"], select, textarea {
             <div class="info-box">💡 Un AMI es la plantilla que contiene el sistema operativo. Elige según lo que quieras practicar.</div>
             <div class="ami-grid">
               <div class="ami-card" onclick="selectAMI(this, 'Amazon Linux 2023')">
-                <strong>Amazon Linux 2023</strong> <span class="free-tier">Free Tier</span><br>
-                <small>Optimizado por AWS. Ligero y seguro.</small>
+                <strong>🐧 Amazon Linux 2023</strong> <span class="free-tier">Free Tier</span><br>
+                <small>Optimizado por AWS. Ligero y seguro. Terminal (SSH).</small>
               </div>
               <div class="ami-card" onclick="selectAMI(this, 'Ubuntu Server 22.04 LTS')">
-                <strong>Ubuntu Server 22.04 LTS</strong> <span class="free-tier">Free Tier</span><br>
-                <small>Muy usado en educación y servidores web.</small>
+                <strong>🐧 Ubuntu Server 22.04 LTS</strong> <span class="free-tier">Free Tier</span><br>
+                <small>Muy usado en educación. Terminal (SSH).</small>
               </div>
               <div class="ami-card" onclick="selectAMI(this, 'Windows Server 2022')">
-                <strong>Windows Server 2022</strong><br>
-                <small>Para entornos Windows. Interfaz gráfica (RDP).</small>
+                <strong>🪟 Windows Server 2022</strong><br>
+                <small>Escritorio gráfico. Conexión por RDP (puerto 3389).</small>
               </div>
               <div class="ami-card" onclick="selectAMI(this, 'Windows 10')">
-                <strong>Windows 10</strong><br>
+                <strong>🪟 Windows 10</strong><br>
                 <small>Escritorio familiar. Se conecta por RDP (puerto 3389).</small>
               </div>
             </div>
@@ -418,9 +427,20 @@ input[type="text"], input[type="number"], select, textarea {
       
       <div id="osPreviewContainer"></div>
 
+      <div id="rdpSection" style="display:none; margin-top:20px;">
+        <h3>Simular conexión por Escritorio Remoto (RDP)</h3>
+        <div class="info-box">
+          💡 En Windows se usa el protocolo RDP (puerto 3389). Ingresa la IP pública y simula la conexión.
+        </div>
+        <label>Dirección IP de la instancia</label>
+        <input type="text" id="rdpIP" value="54.210.123.45" style="max-width:220px;">
+        <button class="btn" onclick="simulateRDP()">Conectar por RDP</button>
+        <div id="rdpResult" style="margin-top:12px;"></div>
+      </div>
+
       <div class="info-box">
-        💡 <strong>Aprendizaje:</strong> Dependiendo del AMI que elegiste, la interfaz del sistema operativo cambia. 
-        Ubuntu suele usarse por terminal (SSH). Windows Server y Windows 10 tienen escritorio gráfico (RDP).
+        💡 <strong>Aprendizaje:</strong> Ubuntu y Amazon Linux se administran principalmente por terminal (SSH, puerto 22). 
+        Windows Server y Windows 10 tienen escritorio gráfico y se conectan por RDP (puerto 3389).
       </div>
 
       <h3>Detalles de hardware de tu instancia</h3>
@@ -463,8 +483,7 @@ input[type="text"], input[type="number"], select, textarea {
 
     <div class="footer-note">
       Simulador educativo · CETIS 160 - DGETI Jaral del Progreso<br>
-      Especialidad de Ciberseguridad · 3er Semestre<br>
-      Clase: Configuración de Sistemas Operativos en la Nube<br>
+      Especialidad de Ciberseguridad · 3er Semestre · Clase: Configuración de Sistemas Operativos en la Nube<br>
       No se conecta a AWS real. Uso exclusivo para aprendizaje.
     </div>
   </div>
@@ -676,56 +695,78 @@ function showOSPreview() {
   const type = document.getElementById('instanceType').value;
   const container = document.getElementById('osPreviewContainer');
   const hw = document.getElementById('hardwareDetails');
+  const rdpSection = document.getElementById('rdpSection');
 
   let preview = '';
+  let isWindows = false;
+
   if (ami.includes('Ubuntu')) {
     preview = `
       <div class="os-preview">
-        <div class="os-titlebar"><span>Ubuntu Server 22.04 LTS — Terminal</span><span>usuario@ip</span></div>
-        <div class="os-content" style="background:#300a24; color:#ddd; font-family:monospace;">
-          <div>Welcome to Ubuntu 22.04.3 LTS</div>
-          <div style="margin-top:12px; color:#8ae234;">usuario@ip:~$ </div>
-          <div style="color:#aaa; margin-top:20px;">Interfaz principal: Terminal (SSH)<br>No tiene escritorio gráfico por defecto.</div>
+        <div class="os-titlebar"><span>🐧 Ubuntu Server 22.04 LTS — Terminal</span><span>usuario@ip</span></div>
+        <div class="os-content" style="background:#300a24; color:#ddd; font-family:monospace; min-height:260px;">
+          <div style="font-size:18px; margin-bottom:12px;">Welcome to Ubuntu 22.04.3 LTS</div>
+          <div style="color:#8ae234;">usuario@54.210.123.45:~$ _</div>
+          <div style="color:#aaa; margin-top:24px; font-size:13px;">
+            Interfaz principal: Terminal vía SSH (puerto 22)<br>
+            No incluye escritorio gráfico por defecto.<br>
+            Ideal para servidores y prácticas de ciberseguridad.
+          </div>
         </div>
       </div>`;
   } else if (ami.includes('Windows Server')) {
+    isWindows = true;
     preview = `
       <div class="os-preview">
-        <div class="os-titlebar"><span>Windows Server 2022</span><span>Administrator</span></div>
-        <div class="os-content windows-desktop">
-          <div style="font-size:28px; font-weight:300;">Windows Server 2022</div>
-          <div style="margin-top:20px; background:rgba(0,0,0,0.3); padding:12px; border-radius:4px; max-width:300px;">
-            Server Manager<br>
-            <small>Dashboard · Roles · Features</small>
+        <div class="os-titlebar"><span>🪟 Windows Server 2022</span><span>Administrator</span></div>
+        <div class="os-content windows-desktop" style="min-height:280px;">
+          <div style="font-size:26px; font-weight:300;">Windows Server 2022</div>
+          <div style="margin-top:24px; background:rgba(0,0,0,0.35); padding:16px; border-radius:6px; max-width:320px;">
+            <strong>Server Manager</strong><br>
+            <small>Dashboard · Local Server · Roles and Features</small>
           </div>
-          <div style="margin-top:30px; font-size:13px;">Interfaz gráfica (RDP). Ideal para servicios de Windows.</div>
+          <div style="margin-top:28px; font-size:13px;">
+            Escritorio gráfico. Conexión por RDP (puerto 3389).<br>
+            Usado para servicios de Windows en la nube.
+          </div>
         </div>
       </div>`;
-  } else if (ami.includes('Windows 10') || ami.includes('Windows')) {
+  } else if (ami.includes('Windows 10')) {
+    isWindows = true;
     preview = `
       <div class="os-preview">
-        <div class="os-titlebar"><span>Windows 10</span><span>Usuario</span></div>
-        <div class="os-content windows-desktop">
-          <div style="font-size:32px; font-weight:300;">Windows 10</div>
-          <div style="margin-top:40px; display:flex; gap:20px;">
-            <div style="background:rgba(255,255,255,0.2); padding:10px 16px; border-radius:4px;">Explorador</div>
-            <div style="background:rgba(255,255,255,0.2); padding:10px 16px; border-radius:4px;">Configuración</div>
+        <div class="os-titlebar"><span>🪟 Windows 10</span><span>Usuario</span></div>
+        <div class="os-content windows-desktop" style="min-height:280px;">
+          <div style="font-size:30px; font-weight:300;">Windows 10</div>
+          <div style="margin-top:36px; display:flex; gap:16px; flex-wrap:wrap;">
+            <div style="background:rgba(255,255,255,0.25); padding:12px 18px; border-radius:6px;">📁 Explorador</div>
+            <div style="background:rgba(255,255,255,0.25); padding:12px 18px; border-radius:6px;">⚙️ Configuración</div>
+            <div style="background:rgba(255,255,255,0.25); padding:12px 18px; border-radius:6px;">🌐 Edge</div>
           </div>
-          <div style="margin-top:30px; font-size:13px;">Escritorio gráfico familiar. Se conecta por RDP.</div>
+          <div style="margin-top:28px; font-size:13px;">
+            Escritorio gráfico familiar.<br>
+            Se conecta mediante Escritorio Remoto (RDP - puerto 3389).
+          </div>
         </div>
       </div>`;
   } else {
     preview = `
       <div class="os-preview">
-        <div class="os-titlebar"><span>Amazon Linux 2023 — Terminal</span><span>ec2-user</span></div>
-        <div class="os-content" style="background:#0d1117; color:#c9d1d9; font-family:monospace;">
-          <div>Amazon Linux 2023</div>
-          <div style="margin-top:12px; color:#58a6ff;">[ec2-user@ip ~]$ </div>
-          <div style="color:#8b949e; margin-top:20px;">Interfaz principal: Terminal (SSH)<br>Ligero y optimizado para la nube.</div>
+        <div class="os-titlebar"><span>🐧 Amazon Linux 2023 — Terminal</span><span>ec2-user</span></div>
+        <div class="os-content" style="background:#0d1117; color:#c9d1d9; font-family:monospace; min-height:260px;">
+          <div style="font-size:18px; margin-bottom:12px;">Amazon Linux 2023</div>
+          <div style="color:#58a6ff;">[ec2-user@54.210.123.45 ~]$ _</div>
+          <div style="color:#8b949e; margin-top:24px; font-size:13px;">
+            Interfaz principal: Terminal vía SSH (puerto 22)<br>
+            Optimizado por AWS, ligero y seguro.<br>
+            Recomendado para la mayoría de prácticas en la nube.
+          </div>
         </div>
       </div>`;
   }
+
   container.innerHTML = preview;
+  rdpSection.style.display = isWindows ? 'block' : 'none';
 
   // Hardware details
   let cpu = '1 vCPU', ram = '1 GiB';
@@ -736,9 +777,26 @@ function showOSPreview() {
     <p><strong>Tipo de instancia:</strong> ${type}</p>
     <p><strong>Procesador (vCPU):</strong> ${cpu}</p>
     <p><strong>Memoria RAM:</strong> ${ram}</p>
-    <p><strong>Almacenamiento:</strong> ${document.getElementById('storageSize').value || 8} GiB (gp3)</p>
-    <p><strong>Red:</strong> Hasta 5 Gbps (según tipo)</p>
+    <p><strong>Almacenamiento:</strong> ${document.getElementById('storageSize').value || 8} GiB (gp3 - SSD)</p>
+    <p><strong>Red:</strong> Hasta 5 Gbps</p>
     <p><strong>IP pública:</strong> 54.210.123.45</p>
+    <p><strong>Método de conexión:</strong> ${isWindows ? 'RDP (puerto 3389)' : 'SSH (puerto 22)'}</p>
+  `;
+}
+
+function simulateRDP() {
+  const ip = document.getElementById('rdpIP').value.trim() || '54.210.123.45';
+  const result = document.getElementById('rdpResult');
+  result.innerHTML = `
+    <div class="success-box">
+      <strong>Conectando a ${ip} por RDP...</strong><br>
+      Puerto 3389 abierto en el Security Group.<br>
+      Usuario: Administrator / Usuario<br>
+      <em>Conexión simulada exitosa. Escritorio remoto disponible.</em>
+    </div>
+    <div class="info-box" style="margin-top:10px;">
+      En la realidad usarías la aplicación "Conexión a Escritorio remoto" de Windows e ingresarías la IP, usuario y contraseña.
+    </div>
   `;
 }
 
@@ -765,7 +823,8 @@ function showConcepts() {
     { t: "Security Group", d: "Firewall virtual que controla el tráfico de entrada y salida de la instancia. Se definen reglas por puerto, protocolo y origen." },
     { t: "Puerto", d: "Número que identifica un servicio (22 = SSH, 80 = HTTP, 443 = HTTPS, 3389 = RDP). Los Security Groups abren o cierran puertos." },
     { t: "IP pública", d: "Dirección accesible desde internet. Permite conectarte a la instancia desde fuera de AWS. Cambia si detienes y reinicias la instancia (a menos que uses Elastic IP)." },
-    { t: "Key Pair (Par de claves)", d: "Par de claves pública/privada usado para autenticación SSH (Linux) o para obtener la contraseña de administrador (Windows). La privada nunca se almacena en AWS." },
+    { t: "RDP (Remote Desktop Protocol)", d: "Protocolo usado para conectarse al escritorio gráfico de Windows (puerto 3389). Se usa la aplicación 'Conexión a Escritorio remoto' e se ingresa la IP pública de la instancia." },
+    { t: "SSH (Secure Shell)", d: "Protocolo seguro para conectarse por terminal a sistemas Linux (puerto 22). Se usa el par de claves (.pem) para autenticarse." },
     { t: "Volumen EBS", d: "Disco virtual (Elastic Block Store) que se adjunta a la instancia. El volumen raíz contiene el sistema operativo. Puede ser gp2, gp3, etc." }
   ];
 
