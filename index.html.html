@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador AWS EC2 - Configuración de Máquina Virtual en la Nube</title>
+<style>
+:root {
+  --aws-dark: #232F3E;
+  --aws-orange: #FF9900;
+  --aws-blue: #146EB4;
+  --aws-light: #EAEDED;
+  --aws-white: #FFFFFF;
+  --aws-text: #16191F;
+  --aws-success: #1D8102;
+  --aws-warning: #D13212;
+  --aws-sidebar: #1B232D;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Amazon Ember", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  background: #F2F3F3;
+  color: var(--aws-text);
+  line-height: 1.5;
+}
+.header {
+  background: var(--aws-dark);
+  color: white;
+  padding: 8px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.logo { font-weight: bold; font-size: 20px; color: var(--aws-orange); letter-spacing: 1px; }
+.header-right { display: flex; gap: 15px; font-size: 13px; align-items: center; }
+.region { background: #3A4553; padding: 4px 10px; border-radius: 3px; }
+.main-container { display: flex; min-height: calc(100vh - 48px); }
+.sidebar {
+  width: 240px;
+  background: var(--aws-sidebar);
+  color: #D5DBDB;
+  padding: 15px 0;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.sidebar .section-title { padding: 10px 20px; font-size: 12px; text-transform: uppercase; color: #8D9BA8; margin-top: 10px; }
+.sidebar a { display: block; padding: 10px 20px; color: #D5DBDB; text-decoration: none; }
+.sidebar a:hover, .sidebar a.active { background: #37475A; color: white; }
+.content { flex: 1; padding: 24px; background: white; margin: 16px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+.progress-header { margin-bottom: 24px; }
+.progress-container { background: #EAEDED; border-radius: 6px; height: 32px; overflow: hidden; position: relative; }
+.progress-bar { height: 100%; background: linear-gradient(90deg, var(--aws-orange), #FFB84D); width: 0%; transition: width 0.4s ease; }
+.progress-text { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: bold; color: #232F3E; }
+.screen { display: none; }
+.screen.active { display: block; }
+h1 { font-size: 26px; color: var(--aws-dark); margin-bottom: 8px; }
+h2 { font-size: 20px; color: var(--aws-dark); margin: 20px 0 12px; border-bottom: 1px solid #EAEDED; padding-bottom: 6px; }
+h3 { font-size: 16px; color: var(--aws-dark); margin: 16px 0 8px; }
+.info-box { background: #F0F8FF; border-left: 4px solid var(--aws-blue); padding: 14px 16px; margin: 16px 0; border-radius: 0 6px 6px 0; font-size: 14px; }
+.warning-box { background: #FFF3F0; border-left: 4px solid var(--aws-warning); padding: 14px 16px; margin: 16px 0; border-radius: 0 6px 6px 0; }
+.success-box { background: #F0FFF0; border-left: 4px solid var(--aws-success); padding: 14px 16px; margin: 16px 0; border-radius: 0 6px 6px 0; }
+.btn {
+  background: var(--aws-orange);
+  color: #232F3E;
+  border: none;
+  padding: 10px 22px;
+  font-size: 14px;
+  font-weight: bold;
+  border-radius: 4px;
+  cursor: pointer;
+  margin: 8px 8px 8px 0;
+}
+.btn:hover { background: #EC7211; }
+.btn-secondary { background: #EAEDED; color: #232F3E; }
+.btn-blue { background: var(--aws-blue); color: white; }
+.btn-large { padding: 14px 28px; font-size: 16px; }
+label { display: block; margin: 14px 0 6px; font-weight: 600; font-size: 14px; }
+input[type="text"], input[type="number"], select, textarea {
+  width: 100%;
+  max-width: 420px;
+  padding: 9px 12px;
+  border: 1px solid #AAB7B8;
+  border-radius: 4px;
+  font-size: 14px;
+}
+.ami-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 16px 0; }
+.ami-card { border: 2px solid #D5DBDB; padding: 14px; border-radius: 6px; cursor: pointer; transition: all 0.2s; }
+.ami-card:hover, .ami-card.selected { border-color: var(--aws-orange); background: #FFF8F0; }
+.free-tier { color: var(--aws-success); font-weight: bold; font-size: 12px; }
+.wizard-layout { display: flex; gap: 24px; }
+.wizard-main { flex: 1; }
+.wizard-summary {
+  width: 280px;
+  background: #F7F8F8;
+  border: 1px solid #D5DBDB;
+  border-radius: 6px;
+  padding: 16px;
+  height: fit-content;
+  position: sticky;
+  top: 70px;
+}
+.summary-item { margin-bottom: 10px; font-size: 13px; }
+.summary-item strong { display: block; color: #687078; font-weight: 500; }
+.terminal {
+  background: #0D1117;
+  color: #C9D1D9;
+  font-family: "Courier New", Consolas, monospace;
+  padding: 16px;
+  border-radius: 6px;
+  min-height: 220px;
+  max-height: 380px;
+  overflow-y: auto;
+  margin: 16px 0;
+  font-size: 13px;
+}
+.terminal-input { background: transparent; border: none; color: #C9D1D9; width: 100%; outline: none; font-family: inherit; margin-top: 8px; }
+.instance-card { border: 1px solid #D5DBDB; border-radius: 6px; padding: 16px; margin: 12px 0; background: #FAFAFA; }
+.steps-indicator { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+.step-pill { padding: 6px 12px; background: #EAEDED; border-radius: 16px; font-size: 12px; color: #687078; }
+.step-pill.done { background: #E6F4EA; color: var(--aws-success); }
+.step-pill.current { background: #FFF4E6; color: #B76E00; font-weight: bold; }
+.dashboard-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 20px 0; }
+.dash-card { border: 1px solid #D5DBDB; border-radius: 6px; padding: 20px; background: white; }
+.dash-card h3 { margin-top: 0; }
+.footer-note { font-size: 12px; color: #687078; margin-top: 40px; text-align: center; }
+.modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; }
+.modal-content { background: white; padding: 28px; border-radius: 8px; max-width: 480px; width: 90%; }
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="logo">aws</div>
+  <div class="header-right">
+    <div class="region">N. Virginia (us-east-1)</div>
+    <div>Cuenta: 123456789012</div>
+    <div>Usuario: estudiante-ciber</div>
+  </div>
+</div>
+
+<div class="main-container">
+  <div class="sidebar">
+    <div class="section-title">EC2</div>
+    <a href="#" class="active" id="nav-dashboard">Dashboard</a>
+    <a href="#" id="nav-instances">Instancias</a>
+    <a href="#" id="nav-wizard">Lanzar instancia</a>
+    <div class="section-title">Red</div>
+    <a href="#">Grupos de seguridad</a>
+    <a href="#">Pares de claves</a>
+  </div>
+
+  <div class="content">
+    <div class="progress-header">
+      <div class="progress-container">
+        <div class="progress-bar" id="progressBar"></div>
+        <div class="progress-text" id="progressText">Progreso: 0%</div>
+      </div>
+    </div>
+
+    <!-- PANTALLA 1: Bienvenida -->
+    <div class="screen active" id="screen-welcome">
+      <h1>Simulador Educativo: Configuración de Máquina Virtual en AWS</h1>
+      <div class="info-box">
+        <strong>Objetivo:</strong> Aprender paso a paso cómo lanzar y configurar una instancia EC2 (máquina virtual) en la nube de Amazon, de forma segura y realista. Ideal para estudiantes de 3er semestre de Ciberseguridad.
+      </div>
+      <p style="margin: 16px 0;">Este simulador replica la experiencia de la consola de AWS. No requiere cuenta real ni tarjeta de crédito. Todo funciona localmente en tu navegador.</p>
+      
+      <div class="dashboard-cards">
+        <div class="dash-card">
+          <h3>1. Accede al Dashboard</h3>
+          <p>Entra a la consola de EC2 y familiarízate con la interfaz.</p>
+        </div>
+        <div class="dash-card">
+          <h3>2. Lanza una Instancia</h3>
+          <p>Configura SO, tipo, seguridad y almacenamiento.</p>
+        </div>
+        <div class="dash-card">
+          <h3>3. Configura el SO</h3>
+          <p>Conéctate por SSH y realiza configuraciones básicas.</p>
+        </div>
+      </div>
+
+      <button class="btn btn-large" onclick="goTo('screen-dashboard')">Comenzar → Ir al Dashboard EC2</button>
+    </div>
+
+    <!-- PANTALLA 2: Dashboard principal -->
+    <div class="screen" id="screen-dashboard">
+      <h1>Panel de Amazon EC2</h1>
+      <div class="success-box">Sesión iniciada. Región: <strong>us-east-1 (N. Virginia)</strong></div>
+      
+      <div class="info-box">
+        💡 <strong>Aprendizaje:</strong> EC2 te permite crear servidores virtuales en la nube. Desde aquí controlas instancias, redes, seguridad y almacenamiento.
+      </div>
+
+      <div class="dashboard-cards">
+        <div class="dash-card">
+          <h3>Lanzar instancia</h3>
+          <p>Crea un nuevo servidor virtual eligiendo sistema operativo, tamaño, seguridad y disco.</p>
+          <button class="btn" onclick="goTo('screen-wizard')">Lanzar instancia</button>
+        </div>
+        <div class="dash-card">
+          <h3>Instancias</h3>
+          <p id="instances-summary">Aún no tienes instancias lanzadas.</p>
+        </div>
+        <div class="dash-card">
+          <h3>Tu progreso</h3>
+          <p id="dash-progress">Completa el asistente de lanzamiento para avanzar.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANTALLA 3: Asistente de Lanzamiento (unificado) -->
+    <div class="screen" id="screen-wizard">
+      <h1>Lanzar instancia</h1>
+      <div class="steps-indicator" id="wizard-steps"></div>
+
+      <div class="wizard-layout">
+        <div class="wizard-main">
+          <!-- Sección: Nombre -->
+          <div class="wizard-section" id="ws-name">
+            <h2>1. Nombre y etiquetas</h2>
+            <div class="info-box">💡 El nombre ayuda a identificar tu instancia. Es una etiqueta (tag) llamada "Name".</div>
+            <label>Nombre de la instancia</label>
+            <input type="text" id="instanceName" value="practica-ciber-ec2" placeholder="ej. servidor-web-practica">
+            <button class="btn" onclick="completeSection('name')">Continuar</button>
+          </div>
+
+          <!-- Sección: AMI -->
+          <div class="wizard-section" id="ws-ami" style="display:none;">
+            <h2>2. Imagen del sistema operativo (AMI)</h2>
+            <div class="info-box">💡 Un AMI es la plantilla que contiene el sistema operativo. Elige según lo que quieras practicar.</div>
+            <div class="ami-grid">
+              <div class="ami-card" onclick="selectAMI(this, 'Amazon Linux 2023')">
+                <strong>Amazon Linux 2023</strong> <span class="free-tier">Free Tier</span><br>
+                <small>Optimizado por AWS. Ligero y seguro.</small>
+              </div>
+              <div class="ami-card" onclick="selectAMI(this, 'Ubuntu Server 22.04 LTS')">
+                <strong>Ubuntu Server 22.04 LTS</strong> <span class="free-tier">Free Tier</span><br>
+                <small>Muy usado en educación y servidores web.</small>
+              </div>
+              <div class="ami-card" onclick="selectAMI(this, 'Windows Server 2022')">
+                <strong>Windows Server 2022</strong><br>
+                <small>Para entornos Windows (puede generar costos).</small>
+              </div>
+            </div>
+            <div id="amiFeedback"></div>
+            <button class="btn" id="amiContinue" disabled onclick="completeSection('ami')">Continuar</button>
+          </div>
+
+          <!-- Sección: Tipo -->
+          <div class="wizard-section" id="ws-type" style="display:none;">
+            <h2>3. Tipo de instancia</h2>
+            <div class="info-box">💡 Define CPU, memoria y rendimiento. Para práctica usa t2.micro o t3.micro (Free Tier).</div>
+            <label>Tipo de instancia</label>
+            <select id="instanceType">
+              <option value="t2.micro">t2.micro — 1 vCPU, 1 GiB RAM (Free Tier)</option>
+              <option value="t3.micro">t3.micro — 2 vCPU, 1 GiB RAM (Free Tier)</option>
+              <option value="t2.small">t2.small — puede generar costos</option>
+            </select>
+            <div class="warning-box" id="typeWarning" style="display:none;">Este tipo puede generar costos fuera del Free Tier.</div>
+            <button class="btn" onclick="completeSection('type')">Continuar</button>
+          </div>
+
+          <!-- Sección: Key Pair -->
+          <div class="wizard-section" id="ws-key" style="display:none;">
+            <h2>4. Par de claves (autenticación)</h2>
+            <div class="info-box">💡 Se usa para conectarte por SSH. Descarga y guarda la clave privada (.pem). Nunca la compartas.</div>
+            <label>Nombre del par de claves</label>
+            <input type="text" id="keyName" value="practica-ciber-key">
+            <button class="btn" onclick="createKey()">Crear par de claves</button>
+            <div id="keyResult"></div>
+            <button class="btn" id="keyContinue" disabled onclick="completeSection('key')">Continuar</button>
+          </div>
+
+          <!-- Sección: Red / SG -->
+          <div class="wizard-section" id="ws-network" style="display:none;">
+            <h2>5. Red y Grupo de Seguridad</h2>
+            <div class="info-box">💡 El Security Group es el firewall de tu instancia. Solo abre los puertos que realmente necesitas.</div>
+            <label>Asignar IP pública</label>
+            <select id="publicIP">
+              <option value="enable">Habilitar (necesario para conectarte)</option>
+              <option value="disable">Deshabilitar</option>
+            </select>
+            <label>Nombre del grupo de seguridad</label>
+            <input type="text" id="sgName" value="practica-ciber-sg">
+            <div style="margin: 12px 0;">
+              <label><input type="checkbox" id="ruleSSH" checked> Permitir SSH (puerto 22) desde Anywhere (0.0.0.0/0)</label><br>
+              <label><input type="checkbox" id="ruleHTTP"> Permitir HTTP (puerto 80)</label><br>
+              <label><input type="checkbox" id="ruleHTTPS"> Permitir HTTPS (puerto 443)</label>
+            </div>
+            <div class="warning-box">Abrir SSH a todo internet es riesgoso. En producción limita el acceso a tu IP.</div>
+            <button class="btn" onclick="completeSection('network')">Continuar</button>
+          </div>
+
+          <!-- Sección: Storage -->
+          <div class="wizard-section" id="ws-storage" style="display:none;">
+            <h2>6. Almacenamiento</h2>
+            <div class="info-box">💡 El volumen raíz contiene el sistema operativo. 8-30 GB es suficiente para práctica.</div>
+            <label>Tamaño del disco raíz (GiB)</label>
+            <input type="number" id="storageSize" value="8" min="8" max="30">
+            <button class="btn" onclick="completeSection('storage')">Ir a revisión</button>
+          </div>
+
+          <!-- Sección: Review -->
+          <div class="wizard-section" id="ws-review" style="display:none;">
+            <h2>7. Revisión y lanzamiento</h2>
+            <div id="reviewSummary" class="success-box"></div>
+            <button class="btn btn-large" onclick="launchInstance()">Lanzar instancia</button>
+          </div>
+        </div>
+
+        <div class="wizard-summary" id="live-summary">
+          <h3>Resumen</h3>
+          <div class="summary-item"><strong>Nombre</strong> <span id="sum-name">—</span></div>
+          <div class="summary-item"><strong>Sistema operativo</strong> <span id="sum-ami">—</span></div>
+          <div class="summary-item"><strong>Tipo</strong> <span id="sum-type">—</span></div>
+          <div class="summary-item"><strong>Clave</strong> <span id="sum-key">—</span></div>
+          <div class="summary-item"><strong>Security Group</strong> <span id="sum-sg">—</span></div>
+          <div class="summary-item"><strong>Disco</strong> <span id="sum-disk">—</span></div>
+          <div class="summary-item"><strong>Costo estimado</strong> $0.00 (simulado)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANTALLA 4: Instancia + Configuración SO -->
+    <div class="screen" id="screen-instance">
+      <h1>Instancia lanzada</h1>
+      <div class="success-box">Estado: <strong>running</strong> — Lista para configurar</div>
+      <div class="instance-card" id="instanceDetails"></div>
+
+      <h2>Conexión y configuración del sistema operativo</h2>
+      <div class="info-box">💡 Ahora te conectas por SSH y realizas configuraciones básicas del SO (actualizaciones, usuarios, firewall).</div>
+      <p><strong>Comando de conexión:</strong></p>
+      <code id="sshCommand" style="display:block; background:#F4F4F4; padding:12px; border-radius:4px; margin:10px 0;"></code>
+
+      <div class="terminal" id="terminalOutput">
+        <div>Conectado a la instancia (simulado).</div>
+        <div>Practica comandos o usa los botones:</div>
+      </div>
+      <input class="terminal-input" id="termInput" placeholder="Escribe un comando (update, user, ufw, help) y Enter" onkeypress="handleTerminal(event)">
+      <div style="margin-top:10px;">
+        <button class="btn btn-secondary" onclick="runCmd('update')">Actualizar sistema</button>
+        <button class="btn btn-secondary" onclick="runCmd('user')">Crear usuario</button>
+        <button class="btn btn-secondary" onclick="runCmd('ufw')">Configurar firewall</button>
+      </div>
+      <div id="osFeedback" class="success-box" style="display:none; margin-top:16px;">Configuración básica del SO completada.</div>
+      <button class="btn" id="finishBtn" style="display:none;" onclick="goTo('screen-complete')">Finalizar práctica</button>
+    </div>
+
+    <!-- PANTALLA 5: Completado -->
+    <div class="screen" id="screen-complete">
+      <h1>¡Práctica completada!</h1>
+      <div class="success-box">
+        Has lanzado y configurado una instancia EC2 de forma completa.<br>
+        <strong>Progreso: 100%</strong>
+      </div>
+      <h3>Lo que aprendiste:</h3>
+      <ul style="margin: 16px 0 16px 20px;">
+        <li>Cómo funciona el Dashboard de EC2</li>
+        <li>Selección de AMI (sistema operativo)</li>
+        <li>Tipos de instancia y Free Tier</li>
+        <li>Creación y uso de pares de claves</li>
+        <li>Configuración de Security Groups (firewall)</li>
+        <li>Conexión SSH y configuración básica del SO</li>
+      </ul>
+      <h3>Verificación rápida</h3>
+      <p>1. ¿Qué es un AMI?</p>
+      <select id="q1" style="max-width:100%;">
+        <option value="">Selecciona</option>
+        <option value="ok">Plantilla que contiene el sistema operativo</option>
+        <option value="no">El firewall de la instancia</option>
+      </select>
+      <p style="margin-top:12px;">2. ¿Por qué es peligroso abrir el puerto 22 a 0.0.0.0/0?</p>
+      <select id="q2" style="max-width:100%;">
+        <option value="">Selecciona</option>
+        <option value="ok">Cualquiera en internet puede intentar atacar por SSH</option>
+        <option value="no">Porque AWS lo bloquea automáticamente</option>
+      </select>
+      <button class="btn" onclick="checkQuiz()">Verificar</button>
+      <div id="quizResult"></div>
+      <button class="btn btn-blue" style="margin-top:20px;" onclick="location.reload()">Reiniciar simulador</button>
+    </div>
+
+    <div class="footer-note">
+      Simulador educativo para la clase de Configuración de Sistemas Operativos en la Nube.<br>
+      No se conecta a AWS real. Uso exclusivo para aprendizaje.
+    </div>
+  </div>
+</div>
+
+<!-- Modal Key -->
+<div class="modal" id="keyModal">
+  <div class="modal-content">
+    <h3>Par de claves creado</h3>
+    <p>Clave: <strong id="modalKeyName"></strong></p>
+    <div class="warning-box">Descarga y guarda la clave privada. No podrás recuperarla después.</div>
+    <button class="btn" onclick="downloadKey()">Descargar .pem (simulado)</button>
+    <button class="btn btn-secondary" onclick="closeModal()">Cerrar</button>
+  </div>
+</div>
+
+<script>
+let currentScreen = 'screen-welcome';
+let selectedAMI = '';
+let osCommandsDone = 0;
+let completedSections = [];
+const sectionOrder = ['name','ami','type','key','network','storage','review'];
+
+const progressMap = {
+  'screen-welcome': 5,
+  'screen-dashboard': 15,
+  'screen-wizard': 30,
+  'screen-instance': 75,
+  'screen-complete': 100
+};
+
+function updateProgress(extra = 0) {
+  let base = progressMap[currentScreen] || 0;
+  if (currentScreen === 'screen-wizard') {
+    base = 30 + (completedSections.length / sectionOrder.length) * 40;
+  }
+  const pct = Math.min(100, Math.round(base + extra));
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressText').textContent = `Progreso: ${pct}%`;
+}
+
+function goTo(screenId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+  currentScreen = screenId;
+  updateProgress();
+
+  // Highlight sidebar
+  document.querySelectorAll('.sidebar a').forEach(a => a.classList.remove('active'));
+  if (screenId === 'screen-dashboard') document.getElementById('nav-dashboard').classList.add('active');
+  if (screenId === 'screen-wizard') document.getElementById('nav-wizard').classList.add('active');
+  if (screenId === 'screen-instance') document.getElementById('nav-instances').classList.add('active');
+
+  if (screenId === 'screen-wizard') {
+    showWizardSection('name');
+    updateLiveSummary();
+  }
+  if (screenId === 'screen-instance') fillInstanceDetails();
+}
+
+function showWizardSection(id) {
+  document.querySelectorAll('.wizard-section').forEach(s => s.style.display = 'none');
+  document.getElementById('ws-' + id).style.display = 'block';
+  updateWizardPills();
+}
+
+function updateWizardPills() {
+  const container = document.getElementById('wizard-steps');
+  const labels = {
+    name: 'Nombre', ami: 'SO', type: 'Tipo', key: 'Clave',
+    network: 'Red', storage: 'Disco', review: 'Revisión'
+  };
+  container.innerHTML = sectionOrder.map(s => {
+    let cls = 'step-pill';
+    if (completedSections.includes(s)) cls += ' done';
+    else if (document.getElementById('ws-' + s).style.display !== 'none') cls += ' current';
+    return `<span class="${cls}">${labels[s]}</span>`;
+  }).join('');
+}
+
+function completeSection(section) {
+  if (!completedSections.includes(section)) completedSections.push(section);
+  updateLiveSummary();
+  updateProgress();
+
+  const idx = sectionOrder.indexOf(section);
+  if (idx < sectionOrder.length - 1) {
+    showWizardSection(sectionOrder[idx + 1]);
+  }
+}
+
+function selectAMI(el, name) {
+  document.querySelectorAll('.ami-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedAMI = name;
+  document.getElementById('amiFeedback').innerHTML = `<div class="success-box">Seleccionado: <strong>${name}</strong></div>`;
+  document.getElementById('amiContinue').disabled = false;
+  updateLiveSummary();
+}
+
+function createKey() {
+  const name = document.getElementById('keyName').value || 'practica-ciber-key';
+  document.getElementById('modalKeyName').textContent = name;
+  document.getElementById('keyModal').style.display = 'flex';
+}
+
+function downloadKey() {
+  document.getElementById('keyResult').innerHTML = '<div class="success-box">Par de claves listo y descargado.</div>';
+  document.getElementById('keyContinue').disabled = false;
+  closeModal();
+  updateLiveSummary();
+}
+
+function closeModal() {
+  document.getElementById('keyModal').style.display = 'none';
+}
+
+function updateLiveSummary() {
+  document.getElementById('sum-name').textContent = document.getElementById('instanceName').value || '—';
+  document.getElementById('sum-ami').textContent = selectedAMI || '—';
+  document.getElementById('sum-type').textContent = document.getElementById('instanceType').value || '—';
+  document.getElementById('sum-key').textContent = document.getElementById('keyName').value || '—';
+  document.getElementById('sum-sg').textContent = document.getElementById('sgName').value || '—';
+  document.getElementById('sum-disk').textContent = (document.getElementById('storageSize').value || '8') + ' GiB';
+}
+
+function launchInstance() {
+  // Build review text
+  const name = document.getElementById('instanceName').value;
+  document.getElementById('reviewSummary').innerHTML = `
+    <strong>Listo para lanzar</strong><br>
+    Nombre: ${name}<br>
+    SO: ${selectedAMI || 'Amazon Linux 2023'}<br>
+    Tipo: ${document.getElementById('instanceType').value}<br>
+    Clave: ${document.getElementById('keyName').value}
+  `;
+  // Simulate launch
+  setTimeout(() => {
+    document.getElementById('instances-summary').innerHTML = `<strong>${name}</strong> — running<br><small>IP: 54.210.123.45</small>`;
+    document.getElementById('dash-progress').textContent = 'Instancia lanzada. Continúa con la configuración del SO.';
+    goTo('screen-instance');
+  }, 1200);
+}
+
+function fillInstanceDetails() {
+  const name = document.getElementById('instanceName').value;
+  const ami = selectedAMI || 'Amazon Linux 2023';
+  document.getElementById('instanceDetails').innerHTML = `
+    <p><strong>Nombre:</strong> ${name}</p>
+    <p><strong>Instance ID:</strong> i-0a1b2c3d4e5f67890</p>
+    <p><strong>Estado:</strong> <span style="color:#1D8102;font-weight:bold">running</span></p>
+    <p><strong>IP pública:</strong> 54.210.123.45</p>
+    <p><strong>Tipo:</strong> ${document.getElementById('instanceType').value}</p>
+    <p><strong>SO:</strong> ${ami}</p>
+  `;
+  const user = ami.includes('Ubuntu') ? 'ubuntu' : 'ec2-user';
+  document.getElementById('sshCommand').textContent = `ssh -i ${document.getElementById('keyName').value}.pem ${user}@54.210.123.45`;
+}
+
+function handleTerminal(e) {
+  if (e.key === 'Enter') {
+    const input = document.getElementById('termInput');
+    if (input.value.trim()) {
+      runCmd(input.value.trim());
+      input.value = '';
+    }
+  }
+}
+
+function runCmd(cmd) {
+  const term = document.getElementById('terminalOutput');
+  const ami = selectedAMI || 'Amazon Linux';
+  const isUbuntu = ami.includes('Ubuntu');
+  let output = `<div style="color:#58A6FF">$ ${cmd}</div>`;
+  const lower = cmd.toLowerCase();
+
+  if (lower.includes('update') || lower === 'update') {
+    output += isUbuntu
+      ? '<div>Actualizando paquetes... Listo. 38 paquetes actualizados.</div>'
+      : '<div>Actualizando... Complete. Paquetes actualizados.</div>';
+    osCommandsDone++;
+  } else if (lower.includes('user') || lower === 'user') {
+    output += '<div>Usuario "practica" creado correctamente.</div>';
+    osCommandsDone++;
+  } else if (lower.includes('ufw') || lower === 'ufw') {
+    output += '<div>Firewall configurado y activo (puertos 22, 80, 443).</div>';
+    osCommandsDone++;
+  } else if (lower === 'help') {
+    output += '<div>Comandos sugeridos: update, user, ufw</div>';
+  } else {
+    output += '<div>Comando ejecutado (simulado).</div>';
+  }
+
+  term.innerHTML += output;
+  term.scrollTop = term.scrollHeight;
+
+  if (osCommandsDone >= 2) {
+    document.getElementById('osFeedback').style.display = 'block';
+    document.getElementById('finishBtn').style.display = 'inline-block';
+    updateProgress(10);
+  }
+}
+
+function checkQuiz() {
+  const q1 = document.getElementById('q1').value;
+  const q2 = document.getElementById('q2').value;
+  let msg = '';
+  if (q1 === 'ok' && q2 === 'ok') {
+    msg = '<div class="success-box" style="margin-top:12px;">¡Correcto! Has comprendido los conceptos principales.</div>';
+  } else {
+    msg = '<div class="warning-box" style="margin-top:12px;">Revisa: AMI = plantilla del SO. Abrir el puerto 22 a todo internet es peligroso.</div>';
+  }
+  document.getElementById('quizResult').innerHTML = msg;
+}
+
+// Init
+updateProgress();
+</script>
+</body>
+</html>
