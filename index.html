@@ -508,8 +508,8 @@ input[type="text"], input[type="number"], select, textarea {
   <div class="modal-content" style="max-width:460px;">
     <h3>Registrar progreso de la práctica</h3>
     <p style="font-size:14px; margin-bottom:12px;">Completa tus datos. El registro se enviará al docente.</p>
-    <form id="progressForm" action="https://api.staticforms.dev/submit" method="POST">
-      <input type="hidden" name="apiKey" value="sf_live_n_T5S2qDRtvVRrpQsmiZMp5-hi9YU1cW">
+    <form id="progressForm" onsubmit="submitProgress(event)">
+      <input type="hidden" name="apiKey" id="staticFormsKey" value="sf_live_-CbjjcCIYwAQXYCAiTh9qY4Cbv8TQ6k6">
       <input type="hidden" name="subject" value="Progreso Simulador EC2 - CETIS 160">
       
       <label>Nombre del alumno</label>
@@ -530,9 +530,10 @@ input[type="text"], input[type="number"], select, textarea {
       <input type="hidden" name="message" id="regMessage">
       
       <div style="margin-top:18px; display:flex; gap:8px; flex-wrap:wrap;">
-        <button type="submit" class="btn">Enviar registro</button>
+        <button type="submit" class="btn" id="submitProgressBtn">Enviar registro</button>
         <button type="button" class="btn btn-secondary" onclick="closeProgressModal()">Cerrar</button>
       </div>
+      <div id="formStatus" style="margin-top:12px; font-size:14px;"></div>
     </form>
   </div>
 </div>
@@ -941,8 +942,49 @@ function openProgressModal() {
   document.getElementById('progressModal').style.display = 'flex';
 }
 
-function closeProgressModal() {
-  document.getElementById('progressModal').style.display = 'none';
+async function submitProgress(e) {
+  e.preventDefault();
+  const form = e.target;
+  const status = document.getElementById('formStatus');
+  const btn = document.getElementById('submitProgressBtn');
+  const apiKey = document.getElementById('staticFormsKey').value.trim();
+
+  if (!apiKey || apiKey.includes('TU_API') || apiKey.length < 10) {
+    status.innerHTML = '<div class="warning-box">API Key no configurada. Pide al docente que la actualice.</div>';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Enviando...';
+  status.innerHTML = '';
+
+  const formData = new FormData(form);
+
+  try {
+    const response = await fetch('https://api.staticforms.dev/submit', {
+      method: 'POST',
+      body: formData
+    });
+
+    const text = await response.text();
+
+    if (response.ok) {
+      status.innerHTML = '<div class="success-box">¡Registro enviado correctamente! El docente recibirá tus datos.</div>';
+      form.reset();
+      setTimeout(closeProgressModal, 2500);
+    } else {
+      let msg = 'Error al enviar.';
+      if (text.includes('Invalid') || text.includes('api') || response.status === 401) {
+        msg = 'API Key inválida. Verifica la clave en el dashboard de Static Forms.';
+      }
+      status.innerHTML = `<div class="warning-box">${msg}<br><small>${text.substring(0,120)}</small></div>`;
+    }
+  } catch (err) {
+    status.innerHTML = '<div class="warning-box">Error de conexión. Revisa tu internet e intenta de nuevo.</div>';
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Enviar registro';
 }
 </script>
 </body>
