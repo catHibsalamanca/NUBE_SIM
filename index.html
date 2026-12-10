@@ -509,7 +509,7 @@ input[type="text"], input[type="number"], select, textarea {
     <h3>Registrar progreso de la práctica</h3>
     <p style="font-size:14px; margin-bottom:12px;">Completa tus datos. El registro se enviará al docente.</p>
     <form id="progressForm" action="https://api.staticforms.dev/submit" method="POST">
-      <input type="hidden" name="apiKey" value="sf_live_MSCEjsynX5AgaNdOcsPlvM82YKBW6ISc">
+      <input type="hidden" name="apiKey" value="sf_live_n_T5S2qDRtvVRrpQsmiZMp5-hi9YU1cW">
       <input type="hidden" name="subject" value="Progreso Simulador EC2 - CETIS 160">
       
       <label>Nombre del alumno</label>
@@ -536,12 +536,19 @@ input[type="text"], input[type="number"], select, textarea {
     </form>
   </div>
 </div>
+<!-- Modal Key Pair -->
+<div class="modal" id="keyModal">
   <div class="modal-content">
     <h3>Par de claves creado</h3>
     <p>Clave: <strong id="modalKeyName"></strong></p>
-    <div class="warning-box">Descarga y guarda la clave privada. No podrás recuperarla después.</div>
-    <button class="btn" onclick="downloadKey()">Descargar .pem (simulado)</button>
-    <button class="btn btn-secondary" onclick="closeModal()">Cerrar</button>
+    <div class="warning-box">
+      Descarga y guarda la clave privada (.pem). AWS no guarda la privada y no podrás recuperarla después.
+    </div>
+    <p style="font-size:13px; margin:8px 0;">Archivo: <code id="pemFileName">practica-ciber-key.pem</code></p>
+    <div style="margin-top:16px;">
+      <button class="btn" onclick="downloadKey()">Descargar archivo .pem</button>
+      <button class="btn btn-secondary" onclick="closeModal()">Cerrar</button>
+    </div>
   </div>
 </div>
 
@@ -634,11 +641,31 @@ function selectAMI(el, name) {
 function createKey() {
   const name = document.getElementById('keyName').value || 'practica-ciber-key';
   document.getElementById('modalKeyName').textContent = name;
+  document.getElementById('pemFileName').textContent = name + '.pem';
   document.getElementById('keyModal').style.display = 'flex';
 }
 
 function downloadKey() {
-  document.getElementById('keyResult').innerHTML = '<div class="success-box">Par de claves listo y descargado.</div>';
+  const name = document.getElementById('keyName').value || 'practica-ciber-key';
+  const pemContent = `-----BEGIN RSA PRIVATE KEY-----
+MIIEowIBAAKCAQEA${btoa(name + Date.now()).substring(0,40)}
+SimulatedPrivateKeyForEducationalPurposesOnly
+CETIS160-Ciberseguridad-Practica-EC2
+${btoa(Math.random().toString()).substring(0,50)}
+-----END RSA PRIVATE KEY-----
+`;
+
+  const blob = new Blob([pemContent], { type: 'application/x-pem-file' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name + '.pem';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  document.getElementById('keyResult').innerHTML = '<div class="success-box">Par de claves listo. Archivo .pem descargado.</div>';
   document.getElementById('keyContinue').disabled = false;
   closeModal();
   updateLiveSummary();
