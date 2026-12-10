@@ -40,6 +40,15 @@ body {
 .school-brand strong { color: #FF9900; display: block; font-size: 14px; }
 .logo { font-weight: bold; font-size: 20px; color: var(--aws-orange); letter-spacing: 1px; }
 .header-right { display: flex; gap: 15px; font-size: 13px; align-items: center; }
+.timer-display {
+  background: #3A4553;
+  padding: 4px 12px;
+  border-radius: 4px;
+  font-weight: bold;
+  color: #FF9900;
+  min-width: 70px;
+  text-align: center;
+}
 .region { background: #3A4553; padding: 4px 10px; border-radius: 3px; }
 .main-container { display: flex; min-height: calc(100vh - 48px); }
 .sidebar {
@@ -196,6 +205,7 @@ input[type="text"], input[type="number"], select, textarea {
     </div>
   </div>
   <div class="header-right">
+    <div class="timer-display" id="timerDisplay">00:00</div>
     <div class="region">N. Virginia (us-east-1)</div>
     <div>Cuenta: 123456789012</div>
     <div>Usuario: estudiante-ciber</div>
@@ -477,7 +487,11 @@ input[type="text"], input[type="number"], select, textarea {
         <h2>10 Conceptos clave para tu reporte final</h2>
         <p>Investiga y documenta estos conceptos. Te servirán para integrar el reporte de la práctica.</p>
         <div id="conceptsList"></div>
-        <button class="btn btn-blue" style="margin-top:20px;" onclick="location.reload()">Reiniciar simulador</button>
+
+        <div style="margin-top:24px;">
+          <button class="btn" onclick="openProgressModal()">Registrar y enviar progreso</button>
+          <button type="button" class="btn btn-blue" onclick="location.reload()">Reiniciar simulador</button>
+        </div>
       </div>
     </div>
 
@@ -489,8 +503,39 @@ input[type="text"], input[type="number"], select, textarea {
   </div>
 </div>
 
-<!-- Modal Key -->
-<div class="modal" id="keyModal">
+<!-- Modal de registro de progreso -->
+<div class="modal" id="progressModal">
+  <div class="modal-content" style="max-width:460px;">
+    <h3>Registrar progreso de la práctica</h3>
+    <p style="font-size:14px; margin-bottom:12px;">Completa tus datos. El registro se enviará al docente.</p>
+    <form id="progressForm" action="https://api.staticforms.dev/submit" method="POST">
+      <input type="hidden" name="apiKey" value="sf_live_MSCEjsynX5AgaNdOcsPlvM82YKBW6ISc">
+      <input type="hidden" name="subject" value="Progreso Simulador EC2 - CETIS 160">
+      
+      <label>Nombre del alumno</label>
+      <input type="text" name="nombre" required placeholder="Nombre completo">
+      
+      <label>Grupo</label>
+      <input type="text" name="grupo" required placeholder="Ej. 3D, 3E">
+      
+      <label>Fecha</label>
+      <input type="text" name="fecha" id="regFecha" readonly>
+      
+      <label>Tiempo en el simulador</label>
+      <input type="text" name="tiempo" id="regTiempo" readonly>
+      
+      <label>Progreso</label>
+      <input type="text" name="progreso" id="regProgreso" readonly>
+      
+      <input type="hidden" name="message" id="regMessage">
+      
+      <div style="margin-top:18px; display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="submit" class="btn">Enviar registro</button>
+        <button type="button" class="btn btn-secondary" onclick="closeProgressModal()">Cerrar</button>
+      </div>
+    </form>
+  </div>
+</div>
   <div class="modal-content">
     <h3>Par de claves creado</h3>
     <p>Clave: <strong id="modalKeyName"></strong></p>
@@ -501,7 +546,7 @@ input[type="text"], input[type="number"], select, textarea {
 </div>
 
 <script>
-let currentScreen = 'screen-welcome';
+let simulatorStartTime = Date.now();
 let selectedAMI = '';
 let osCommandsDone = 0;
 let completedSections = [];
@@ -840,8 +885,38 @@ function showConcepts() {
   updateProgress(10);
 }
 
-// Init
-updateProgress();
+function updateTimer() {
+  const elapsedMs = Date.now() - simulatorStartTime;
+  const minutes = Math.floor(elapsedMs / 60000);
+  const seconds = Math.floor((elapsedMs % 60000) / 1000);
+  const display = String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+  const el = document.getElementById('timerDisplay');
+  if (el) el.textContent = display;
+}
+setInterval(updateTimer, 1000);
+updateTimer();
+
+function openProgressModal() {
+  // Refresh values before opening
+  const now = new Date();
+  const fecha = now.toLocaleDateString('es-MX') + ' ' + now.toLocaleTimeString('es-MX', {hour:'2-digit', minute:'2-digit'});
+  const elapsedMs = Date.now() - simulatorStartTime;
+  const minutes = Math.floor(elapsedMs / 60000);
+  const seconds = Math.floor((elapsedMs % 60000) / 1000);
+  const tiempo = `${minutes} min ${seconds} seg`;
+  const progreso = document.getElementById('progressText').textContent;
+
+  document.getElementById('regFecha').value = fecha;
+  document.getElementById('regTiempo').value = tiempo;
+  document.getElementById('regProgreso').value = progreso;
+  document.getElementById('regMessage').value = `Registro de práctica EC2 - CETIS 160\nFecha: ${fecha}\nTiempo en simulador: ${tiempo}\nProgreso: ${progreso}`;
+
+  document.getElementById('progressModal').style.display = 'flex';
+}
+
+function closeProgressModal() {
+  document.getElementById('progressModal').style.display = 'none';
+}
 </script>
 </body>
 </html>
